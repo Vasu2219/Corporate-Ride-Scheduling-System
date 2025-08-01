@@ -35,25 +35,53 @@ const AdminPanel = () => {
     date: '',
   });
   const navigate = useNavigate();
-  const currentUser = authService.getCurrentUser();
-
+  
+  // Get user info once and store role in state to prevent object recreation issues
+  const [userRole, setUserRole] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  
+  // Check authentication and role once on mount
   useEffect(() => {
-    if (!authService.isAuthenticated() || currentUser?.role !== 'ADMIN') {
-      navigate('/dashboard');
-      return;
-    }
+    const checkAuth = () => {
+      const authenticated = authService.isAuthenticated();
+      const currentUser = authService.getCurrentUser();
+      
+      setIsAuthenticated(authenticated);
+      setUserRole(currentUser?.role);
+      
+      if (!authenticated || (currentUser?.role !== 'admin' && currentUser?.role !== 'ADMIN')) {
+        navigate('/dashboard');
+        return;
+      }
+      
+      fetchData();
+    };
     
-    fetchData();
-  }, [navigate, currentUser]);
+    checkAuth();
+  }, [navigate]); // Only depend on navigate
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const ridesData = await adminService.getAllRides();
-      setRides(ridesData.rides || ridesData || []);
+      const response = await adminService.getAllRides();
+      console.log('Admin rides response:', response);
+      
+      // Handle different response structures
+      let ridesData = [];
+      if (response?.data?.rides) {
+        ridesData = response.data.rides;
+      } else if (response?.rides) {
+        ridesData = response.rides;
+      } else if (Array.isArray(response)) {
+        ridesData = response;
+      }
+      
+      console.log('Setting rides data:', ridesData);
+      setRides(ridesData);
     } catch (error) {
       console.error('Error fetching admin data:', error);
       toast.error('Failed to fetch admin data');
+      setRides([]); // Ensure rides is always an array
     } finally {
       setLoading(false);
     }
@@ -86,7 +114,7 @@ const AdminPanel = () => {
     }));
   };
 
-  const filteredRides = rides.filter(ride => {
+  const filteredRides = (Array.isArray(rides) ? rides : []).filter(ride => {
     if (filters.status && ride.status?.toLowerCase() !== filters.status.toLowerCase()) {
       return false;
     }

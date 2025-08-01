@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { mockUserData, userHelpers } from './mock';
 
 // Check if we're in development mode and should use mock data
-const USE_MOCK_DATA = import.meta.env.VITE_USE_MOCK_DATA === 'true' || import.meta.env.NODE_ENV === 'development';
+const USE_MOCK_DATA = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 
 // Create an Axios instance with base configuration
 const api = axios.create({
@@ -48,7 +48,14 @@ api.interceptors.response.use(
 // Auth services
 export const authService = {
   login: async (email, password) => {
+    console.log('USE_MOCK_DATA:', USE_MOCK_DATA); // Debug log
+    console.log('Environment variables:', {
+      VITE_USE_MOCK_DATA: import.meta.env.VITE_USE_MOCK_DATA,
+      NODE_ENV: import.meta.env.NODE_ENV
+    }); // Debug log
+    
     if (USE_MOCK_DATA) {
+      console.log('Using mock data for login'); // Debug log
       // Mock login implementation
       const result = userHelpers.validateCredentials(email, password);
       if (result.success) {
@@ -62,17 +69,28 @@ export const authService = {
         throw new Error(result.message);
       }
     } else {
+      console.log('Using real API for login'); // Debug log
       // Real API call
       const response = await api.post('/auth/login', { email, password });
-      if (response.data.data?.token) {
-        localStorage.setItem('token', response.data.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.data.user));
-        return {
-          token: response.data.data.token,
-          user: response.data.data.user
-        };
+      console.log('Full login response:', JSON.stringify(response.data, null, 2)); // Debug log
+      
+      // Handle the actual backend response structure
+      if (response.data && response.data.success) {
+        const { token, user } = response.data.data;
+        
+        if (token && user) {
+          localStorage.setItem('token', token);
+          localStorage.setItem('user', JSON.stringify(user));
+          console.log('Login successful - token and user saved');
+          return { token, user };
+        } else {
+          console.log('Missing token or user in response');
+          throw new Error('Invalid response structure');
+        }
+      } else {
+        console.log('Login failed - not successful');
+        throw new Error(response.data?.message || 'Login failed');
       }
-      return response.data;
     }
   },
 
@@ -133,8 +151,13 @@ export const authService = {
 // Ride services
 export const rideService = {
   getUserRides: async (userId) => {
-    const response = await api.get(`/rides/user/${userId}`);
-    return response.data;
+    if (userId) {
+      const response = await api.get(`/rides/user/${userId}`);
+      return response.data;
+    } else {
+      const response = await api.get('/rides');
+      return response.data;
+    }
   },
 
   bookRide: async (rideData) => {

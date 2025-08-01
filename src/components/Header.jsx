@@ -7,7 +7,7 @@ import { toast } from 'react-toastify';
 const Header = () => {
   const navigate = useNavigate();
   const currentUser = authService.getCurrentUser();
-  const isAdmin = currentUser?.role === 'ADMIN';
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'ADMIN';
 
   const handleLogout = () => {
     authService.logout();

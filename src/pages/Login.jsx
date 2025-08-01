@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, Car, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../hooks/useAuth';
+import { navigateToDashboard } from '../utils/navigation';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -12,14 +13,14 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
 
   useEffect(() => {
     // Redirect if already authenticated
-    if (isAuthenticated) {
-      navigate('/dashboard');
+    if (isAuthenticated && user) {
+      navigateToDashboard(navigate, user);
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, user, navigate]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -40,9 +41,11 @@ const Login = () => {
     setIsSubmitting(true);
     
     try {
-      await login(formData.email, formData.password);
+      const result = await login(formData.email, formData.password);
       toast.success('Login successful!');
-      navigate('/dashboard');
+      
+      // Redirect based on user role
+      navigateToDashboard(navigate, result.user);
     } catch (error) {
       console.error('Login error:', error);
       toast.error(error.message || 'Login failed');

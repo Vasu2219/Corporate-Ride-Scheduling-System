@@ -32,11 +32,16 @@ export const useAuth = () => {
 
   const login = async (email, password) => {
     try {
+      console.log('useAuth: Starting login process');
       const result = await authService.login(email, password);
+      console.log('useAuth: Login result:', result);
+      console.log('useAuth: Setting user and isAuthenticated');
       setUser(result.user);
       setIsAuthenticated(true);
+      console.log('useAuth: Authentication state updated');
       return result;
     } catch (error) {
+      console.error('useAuth: Login error:', error);
       throw error;
     }
   };

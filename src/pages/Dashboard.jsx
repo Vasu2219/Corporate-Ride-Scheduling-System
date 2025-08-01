@@ -17,11 +17,24 @@ const Dashboard = () => {
     if (showLoading) setRefreshing(true);
     
     try {
-      const data = await rideService.getUserRides(currentUser?.id || currentUser?._id);
-      setRides(data.rides || data || []);
+      const response = await rideService.getUserRides(currentUser?.id || currentUser?._id);
+      console.log('API Response:', response); // Debug log
+      
+      // Handle different response structures
+      let ridesData = [];
+      if (response?.data?.rides) {
+        ridesData = response.data.rides;
+      } else if (response?.rides) {
+        ridesData = response.rides;
+      } else if (Array.isArray(response)) {
+        ridesData = response;
+      }
+      
+      setRides(ridesData);
     } catch (error) {
       console.error('Error fetching rides:', error);
       toast.error('Failed to fetch rides');
+      setRides([]); // Ensure rides is always an array
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -34,20 +47,46 @@ const Dashboard = () => {
       return;
     }
     
-    const loadRides = async () => {
-      try {
-        const data = await rideService.getUserRides(currentUser?.id || currentUser?._id);
-        setRides(data.rides || data || []);
-      } catch (error) {
-        console.error('Error fetching rides:', error);
-        toast.error('Failed to fetch rides');
-      } finally {
-        setLoading(false);
-      }
-    };
+    // Redirect admin users to admin panel
+    if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'ADMIN')) {
+      navigate('/admin');
+      return;
+    }
     
-    loadRides();
-  }, [navigate, currentUser?.id, currentUser?._id]);
+    // Only load rides if we have a user and haven't already loaded them
+    if (currentUser && loading) {
+      const loadRides = async () => {
+        try {
+          console.log('Fetching rides for authenticated user');
+          const data = await rideService.getUserRides();
+          console.log('Rides data received:', data);
+          
+          // Handle different response structures
+          let ridesData = [];
+          if (data?.data?.rides) {
+            ridesData = data.data.rides;
+          } else if (data?.rides) {
+            ridesData = data.rides;
+          } else if (Array.isArray(data)) {
+            ridesData = data;
+          }
+          
+          setRides(ridesData);
+        } catch (error) {
+          console.error('Error fetching rides:', error);
+          if (error.response?.status === 429) {
+            toast.error('Too many requests. Please wait a moment and try again.');
+          } else {
+            toast.error('Failed to fetch rides');
+          }
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      loadRides();
+    }
+  }, [navigate, currentUser, loading]);
 
   const handleRefresh = () => {
     fetchRides(true);
@@ -58,11 +97,14 @@ const Dashboard = () => {
   };
 
   const getStatusStats = () => {
+    // Ensure rides is an array before using filter
+    const ridesArray = Array.isArray(rides) ? rides : [];
+    
     const stats = {
-      total: rides.length,
-      pending: rides.filter(ride => ride.status?.toLowerCase() === 'pending').length,
-      approved: rides.filter(ride => ride.status?.toLowerCase() === 'approved').length,
-      rejected: rides.filter(ride => ride.status?.toLowerCase() === 'rejected').length,
+      total: ridesArray.length,
+      pending: ridesArray.filter(ride => ride.status?.toLowerCase() === 'pending').length,
+      approved: ridesArray.filter(ride => ride.status?.toLowerCase() === 'approved').length,
+      rejected: ridesArray.filter(ride => ride.status?.toLowerCase() === 'rejected').length,
     };
     return stats;
   };

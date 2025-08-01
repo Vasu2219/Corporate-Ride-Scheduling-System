@@ -4,6 +4,9 @@ import { rideService } from '../services/api';
 import { toast } from 'react-toastify';
 
 const RideTable = ({ rides, onRideDeleted, showActions = true }) => {
+  // Ensure rides is always an array
+  const ridesArray = Array.isArray(rides) ? rides : [];
+  
   const handleDeleteRide = async (rideId) => {
     if (window.confirm('Are you sure you want to cancel this ride?')) {
       try {
@@ -98,7 +101,7 @@ const RideTable = ({ rides, onRideDeleted, showActions = true }) => {
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
-          {rides.map((ride) => {
+          {Array.isArray(ridesArray) && ridesArray.length > 0 ? ridesArray.map((ride) => {
             const { date, time } = formatDateTime(ride.dateTime || ride.scheduledTime);
             
             return (
@@ -152,7 +155,17 @@ const RideTable = ({ rides, onRideDeleted, showActions = true }) => {
                 )}
               </tr>
             );
-          })}
+          }) : (
+            <tr>
+              <td colSpan="6" className="px-6 py-8 text-center text-gray-500">
+                <div className="flex flex-col items-center">
+                  <Car className="h-12 w-12 text-gray-300 mb-4" />
+                  <p className="text-lg font-medium text-gray-900 mb-2">No rides found</p>
+                  <p className="text-sm text-gray-500">You haven't booked any rides yet.</p>
+                </div>
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
